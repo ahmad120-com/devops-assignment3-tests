@@ -1,9 +1,11 @@
 """Shared Selenium setup: one headless Chrome browser for the whole test run."""
 import os
+import time
 import uuid
 
 import pytest
 from selenium import webdriver
+from selenium.common.exceptions import WebDriverException
 from selenium.webdriver.chrome.service import Service
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support import expected_conditions as EC
@@ -84,16 +86,33 @@ def rows(driver):
 
 
 def find_row(driver, text):
-    for row in rows(driver):
-        if text in row.text:
-            return row
-    return None
+    """Return the table row that contains `text` (one direct lookup), or None."""
+    xpath = "//table[@id='records']//tr[contains(@class,'record-row')][contains(., %s)]" % xpath_literal(text)
+    driver.implicitly_wait(0)          # answer at once, even when the row is not there
+    try:
+        found = driver.find_elements(By.XPATH, xpath)
+    finally:
+        driver.implicitly_wait(5)
+    return found[0] if found else None
+
+
+def xpath_literal(text):
+    if "'" not in text:
+        return "'%s'" % text
+    if '"' not in text:
+        return '"%s"' % text
+    parts = text.split("'")
+    return "concat(" + ", \"'\", ".join("'%s'" % p for p in parts) + ")"
 
 
 def delete_rows_with_text(driver, base_url, text):
-    open_home(driver, base_url)
+    """Delete every row containing `text`. Retries, so cleanup never breaks a test run."""
     for _ in range(20):
-        row = find_row(driver, text)
-        if row is None:
-            return
-        click_and_wait_reload(driver, row.find_element(By.CSS_SELECTOR, "button.del"))
+        try:
+            open_home(driver, base_url)
+            row = find_row(driver, text)
+            if row is None:
+                return
+            click_and_wait_reload(driver, row.find_element(By.CSS_SELECTOR, "button.del"))
+        except WebDriverException:
+            time.sleep(1)      # page was reloading - try again

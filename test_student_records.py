@@ -104,9 +104,10 @@ def test_12_every_row_has_delete_button(driver, base_url, tag, cleanup):
     """Each record row has its own Delete button."""
     cleanup.append(tag)
     add_student(driver, base_url, tag, "FA23-BDS-006", "Networks")
-    for row in rows(driver):
-        btn = row.find_element(By.CSS_SELECTOR, "button.del")
-        assert btn.text == "Delete"
+    all_rows = rows(driver)
+    buttons = driver.find_elements(By.CSS_SELECTOR, "#records tr.record-row button.del")
+    assert len(all_rows) > 0 and len(buttons) == len(all_rows)
+    assert all(b.text == "Delete" for b in buttons)
 
 
 # ---------- 3. Validation and security ----------
