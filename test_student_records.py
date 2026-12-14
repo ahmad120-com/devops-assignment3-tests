@@ -7,7 +7,7 @@ import time
 
 from selenium.webdriver.common.by import By
 
-from conftest import add_student, find_row, open_home, record_count, rows
+from conftest import add_student, click_and_wait_reload, find_row, open_home, record_count, rows
 
 
 # ---------- 1. Page loads and shows the right content ----------
@@ -115,7 +115,7 @@ def test_13_empty_form_is_not_saved(driver, base_url):
     """Clicking Save with empty boxes does not add a record."""
     open_home(driver, base_url)
     before = record_count(driver)
-    driver.find_element(By.ID, "save-btn").click()
+    driver.find_element(By.ID, "save-btn").click()   # browser blocks this (required fields)
     open_home(driver, base_url)
     assert record_count(driver) == before
 
@@ -128,7 +128,7 @@ def test_14_spaces_only_rejected_by_server(driver, base_url):
         el = driver.find_element(By.ID, field)
         driver.execute_script("arguments[0].removeAttribute('required')", el)
         el.send_keys("   ")
-    driver.find_element(By.ID, "save-btn").click()
+    click_and_wait_reload(driver, driver.find_element(By.ID, "save-btn"))
     open_home(driver, base_url)
     assert record_count(driver) == before
 
@@ -150,8 +150,7 @@ def test_16_delete_removes_record(driver, base_url, tag):
     """Delete button removes the record from the table and from the database."""
     add_student(driver, base_url, tag, "FA23-BDS-008", "Temp")
     before = record_count(driver)
-    find_row(driver, tag).find_element(By.CSS_SELECTOR, "button.del").click()
-    driver.find_element(By.ID, "record-count")
+    click_and_wait_reload(driver, find_row(driver, tag).find_element(By.CSS_SELECTOR, "button.del"))
     assert find_row(driver, tag) is None
     assert record_count(driver) == before - 1
 
