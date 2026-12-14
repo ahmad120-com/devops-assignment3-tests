@@ -8,7 +8,6 @@ from selenium import webdriver
 from selenium.common.exceptions import WebDriverException
 from selenium.webdriver.chrome.service import Service
 from selenium.webdriver.common.by import By
-from selenium.webdriver.support import expected_conditions as EC
 from selenium.webdriver.support.ui import WebDriverWait
 
 BASE_URL = os.getenv("BASE_URL", "http://localhost").rstrip("/")
@@ -66,11 +65,18 @@ def record_count(driver):
 
 
 def click_and_wait_reload(driver, element):
-    """Click a submit button and wait until the new page has fully loaded."""
-    old_page = driver.find_element(By.TAG_NAME, "html")
+    """Click a submit button and wait until the NEW page has fully loaded."""
+    driver.execute_script("window.__oldPage = true;")   # mark the current page
     element.click()
-    WebDriverWait(driver, 15).until(EC.staleness_of(old_page))
-    WebDriverWait(driver, 15).until(EC.presence_of_element_located((By.ID, "record-count")))
+
+    def new_page_ready(drv):
+        try:
+            return drv.execute_script(
+                "return window.__oldPage !== true && document.readyState === 'complete'"
+                " && document.getElementById('record-count') !== null;")
+        except WebDriverException:
+            return False                                 # page is changing - check again
+    WebDriverWait(driver, 20, poll_frequency=0.2).until(new_page_ready)
 
 
 def add_student(driver, base_url, name, roll_no, course):
